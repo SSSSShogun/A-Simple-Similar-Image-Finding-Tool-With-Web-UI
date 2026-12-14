@@ -12,10 +12,19 @@ i18next
       "en-US": { translation: en },
       "zh-CN": { translation: zh }
     },
+    suppoertedLngs: ["en-US", "zh-CN"],
+    nonExplicitSupportedLngs: true,
     fallbackLng: "en-US",
     detection: {
-      order: ["navigator"]
-    }
+      order: ["navigator"],
+      convertDetectedLanguage: (lng) => {
+        const lower = String(lng).toLowerCase();
+        if (lower.startsWith("zh")) return "zh-CN";
+        if (lower.startsWith("en")) return "en-US";
+        return "en-US";
+      },
+    },
+    interpolation: { escapeValue: false },
   })
 
 export default i18next
