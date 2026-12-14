@@ -4,6 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "description": "A simple similar image finding tool with web ui",
+  "productName": "Similar Image Finder",
+  "main": "electron/main.mjs",
   "scripts": {
     "dev": "vite",
     "start": "node server/index.js",
@@ -37,6 +39,8 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.4",
+    "electron": "^41.7.1",
+    "electron-builder": "^26.18.0",
     "oxlint": "^1.75.0",
     "vite": "^8.2.0"
   }

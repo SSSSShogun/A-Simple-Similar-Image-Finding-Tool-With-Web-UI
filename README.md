@@ -2,7 +2,7 @@
 
 [English](README.md) | [中文](README.zh-CN.md)
 
-An easy-to-use similar image finder with web UI
+An easy-to-use similar image finder
 
 ## Features
 

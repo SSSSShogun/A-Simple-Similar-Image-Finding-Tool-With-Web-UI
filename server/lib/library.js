@@ -1,11 +1,7 @@
 import { execFile } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
-import trash from "trash"
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const PROJECT_ROOT = path.resolve(__dirname, "..", "..")
+import { getConfig } from "./config.js"
 
 const IMAGE_EXTS = new Set([
   ".jpg",
@@ -22,7 +18,13 @@ const runtimeRoots = []
 let envRoots = null
 
 function normalizeAbs(raw) {
-  return path.isAbsolute(raw) ? path.normalize(raw) : path.resolve(PROJECT_ROOT, raw)
+  const appDir = getConfig().appDir
+  return path.isAbsolute(raw) ? path.normalize(raw) : path.resolve(appDir, raw)
+}
+
+// 清空 .env 解析缓存，供服务重启/重新配置时使用
+export function resetEnvRoots() {
+  envRoots = null
 }
 
 // 图片根目录列表
@@ -47,7 +49,12 @@ export function getImageRoots() {
 // 确保所有根目录存在
 export function ensureRoot() {
   for (const root of getImageRoots()) {
-    if (!fs.existsSync(root.abs)) fs.mkdirSync(root.abs, { recursive: true })
+    try {
+      if (!fs.existsSync(root.abs)) fs.mkdirSync(root.abs, { recursive: true })
+    } catch (e) {
+      // 只读目录（如 Program Files）不应导致启动失败
+      console.warn(`[library] cannot create image root: ${root.abs}`, e?.message || e)
+    }
   }
 }
 
@@ -112,9 +119,19 @@ export function listCurrentRoots() {
   return getImageRoots()
 }
 
-// 打开原生文件夹选择器
-export function openNativeSelection(prompt) {
+// 打开原生文件夹选择器：优先使用注入的实现（Electron dialog），否则回退 PowerShell
+export async function openNativeSelection(prompt) {
+  const pick = getConfig().pickDirectory
+  if (typeof pick === "function") {
+    return pick(prompt)
+  }
+  return powerShellPickDirectory(prompt)
+}
+
+// 纯 Node 模式下的兜底实现
+function powerShellPickDirectory(prompt) {
   return new Promise((resolve, reject) => {
+    const safePrompt = String(prompt ?? "").replace(/'/g, "''")
     const script = `
       [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
       Add-Type -AssemblyName System.Windows.Forms
@@ -122,7 +139,7 @@ export function openNativeSelection(prompt) {
       $desktop = [System.Windows.Forms.NativeWindow]::new()
     
       $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-      $dialog.Description = "${prompt}"
+      $dialog.Description = '${safePrompt}'
       $dialog.ShowNewFolderButton = $false
       $dialog.RootFolder = [System.Environment+SpecialFolder]::MyComputer
 
@@ -140,8 +157,8 @@ export function openNativeSelection(prompt) {
     `
     execFile(
       "powershell.exe",
-      ["NoProile", "-ExecutionPolicy", "Bypass", "-Command", script],
-      { timeout: 300000, windowsHide: false },
+      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+      { timeout: 300000, windowsHide: true },
       (err, stdout, stderr) => {
         if (err) {
           console.error("PowerShell failed:", err)
@@ -202,7 +219,13 @@ export async function deleteImage(loc) {
   if (!abs) return false
   if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) return false
   try {
-    await trash(abs)
+    const trashFile = getConfig().trashFile
+    if (typeof trashFile === "function") {
+      await trashFile(abs)
+    } else {
+      const { default: trash } = await import("trash")
+      await trash(abs)
+    }
     return true
   } catch {
     return false
