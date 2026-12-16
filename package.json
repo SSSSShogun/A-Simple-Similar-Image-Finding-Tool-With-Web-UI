@@ -1,7 +1,7 @@
 {
   "name": "assift",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "A Simple Similar Image Finding Tool (ASSIFT)",
   "productName": "A Simple Similar Image Finding Tool",
@@ -13,7 +13,7 @@
     "start": "node server/index.js",
     "build": "vite build",
     "release": "npm run build && electron-builder --win --publish never",
-    "release-launcher":"node scripts/build-launcher.mjs",
+    "release-launcher": "node scripts/build-launcher.mjs",
     "lint": "oxlint",
     "test:smoke": "node scripts/smoke-test.mjs",
     "test:window-state": "node scripts/test-window-state.mjs",
