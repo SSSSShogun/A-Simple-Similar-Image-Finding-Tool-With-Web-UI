@@ -34,7 +34,7 @@ release版面下载ASSIFT-VERSION-protable.exe并运行
 ### 在浏览器运行
 
 ```
-git clone https://github.com/SSSSShogun/A-Simple-Similar-Image-Finding-Tool-With-Web-UI.git
+git clone https://github.com/SSSSShogun/ASSIFT-A-simple-similar-image-finding-tool.git
 
 npm install
 
