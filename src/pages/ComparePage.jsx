@@ -1,5 +1,6 @@
 import React from "react"
 import AutoSelectOverlay from "../components/AutoSelectOverlay"
+import BatchOverlay from "../components/BatchOverlay"
 import ComputingOverlay from "../components/ComputingOverlay"
 import ImageOverlay from "../components/ImageOverlay"
 import InputPanel from "../components/InputPanel"
@@ -15,6 +16,7 @@ function ComparePage() {
       <ImageOverlay />
       <ComputingOverlay />
       <AutoSelectOverlay />
+      <BatchOverlay />
       <NativeSelectOverlay />
     </>
   )

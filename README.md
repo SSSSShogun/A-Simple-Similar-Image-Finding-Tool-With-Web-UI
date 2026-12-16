@@ -8,7 +8,7 @@ An easy-to-use similar image finder
 
 - Directory-based image similarity compare
 - Auto grouping and auto selecting
-- Similar image download and delete
+- Similar image download and permanent deletion in browser and desktop modes
 - Built-in image preview
 
 ## Quick start
@@ -35,13 +35,28 @@ npm start
 Vist http://localhost:3000 on your browser
 ```
 
+### Portable desktop build
+
+```
+npm install
+npm run release
+```
+
+The Windows release uses the .NET Framework 4.x compiler included with Windows to build an outer launcher; the .NET SDK is not required. Keep `SimilarImageFinder-<version>-portable.exe` and `SimilarImageFinder-payload.exe` together in any accessible directory and double-click the versioned portable exe. Do not move or rename the payload on its own. `Start-SimilarImageFinder.cmd` is only an optional compatibility entry point.
+
+The launcher tries the standard Chromium sandbox first. If the app exits abnormally before it reports ready, the launcher retries once with `--no-sandbox` and remembers that result. Passing `--no-sandbox` explicitly selects that mode immediately. User data, Chromium caches, logs and window state are stored only in the selected ordinary user directory; temporary files and extracted runtime files use the system temporary directory. The launcher never creates `user-data`, `temp` or any other runtime files beside the executable. If neither ordinary user directories nor the system temporary directory are writable, it reports an error and exits. Logs default to `%APPDATA%\Similar Image Finder\logs\main.log`, and launcher state defaults to `%LOCALAPPDATA%\Similar Image Finder`. Run `npm run test:launcher` and `npm run test:window-state` for these regressions. The current binaries are unsigned.
+
+### Language
+
+The desktop app supports Simplified Chinese (`zh-CN`) and English (`en-US`). On first launch it follows the system language: `zh-*` uses Chinese resources, `en-*` uses English, and other languages fall back to English. Clicking the existing language abbreviation at the top of the interface remains the only switch and saves that explicit choice. The preference is stored in `%APPDATA%\Similar Image Finder\language-state.json`; after exiting the app, delete that file to return to following the system language. A damaged or invalid state file falls back to system detection without blocking startup. Browser mode keeps its existing browser-language detection and does not read or write this desktop preference.
+
 ### How to use
 
 #### Input are
 
 ![input](./docs/input.png)
 
-- Click "add folder" to add directories; Alternatively create .env file at the root add enter "IMG_ROOT=path1;path2" (separate with ";")
+- Click "add folder" to add directories. Folders added at runtime last until the app exits.
 - Click menu icon to reveal added folders
 - Click language abbrev to switch between CHN/ENG
 
@@ -55,7 +70,7 @@ Vist http://localhost:3000 on your browser
 - use "Auto-select" to auto mark the similar images
 - use "Clear" to unmark all images
 - "Download" will download all selected images
-- "Delete" will move selection to recycle bin
+- "Delete" permanently removes selected images without using the recycle bin. It requires explicit confirmation and cannot be undone. Browser and desktop modes use the same deletion behavior.
 
 ## Performance
 

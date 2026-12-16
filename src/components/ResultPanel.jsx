@@ -4,6 +4,7 @@ import ClearAllIcon from "@mui/icons-material/ClearAll"
 import DeleteSweepIcon from "@mui/icons-material/DeleteSweep"
 import DownloadIcon from "@mui/icons-material/Download"
 import SettingsIcon from "@mui/icons-material/Settings"
+import Alert from "@mui/material/Alert"
 import Button from "@mui/material/Button"
 import Dialog from "@mui/material/Dialog"
 import DialogActions from "@mui/material/DialogActions"
@@ -35,8 +36,12 @@ function ResultPanel() {
     setMethod,
     SIMILARITY_METHODS,
     computeSimilarity,
+    computeError,
+    clearComputeError,
     downloadSelected,
-    computing
+    computing,
+    batch,
+    clearBatch
   } = useApp()
 
   const selectedCount = Object.values(selectedMap).reduce(
@@ -57,6 +62,20 @@ function ResultPanel() {
     deleteSelected()
     setConfirmOpen(false)
   }
+
+  const batchBusy = Boolean(batch && batch.phase !== "done")
+  const batchSeverity = !batch
+    ? "info"
+    : batch.status === "success"
+      ? "success"
+      : batch.status === "cancelled"
+        ? "info"
+        : batch.status === "error"
+          ? "error"
+          : "warning"
+  const deleteReason = batch?.error
+    ? `${t(batch.error)}${batch.detail ? ` (${batch.detail})` : ""}`
+    : ""
 
   const calculateTotal = (arr) => {
     let total = 0
@@ -92,7 +111,7 @@ function ResultPanel() {
           variant="contained"
           startIcon={<CalculateIcon />}
           onClick={computeSimilarity}
-          disabled={method === "none" || computing || images.length === 0}
+          disabled={method === "none" || computing || batchBusy || images.length === 0}
         >
           {computing ? t("resultPanel-3") : t("resultPanel-4")}
         </Button>
@@ -144,7 +163,7 @@ function ResultPanel() {
           variant="outlined"
           startIcon={<DownloadIcon />}
           onClick={downloadSelected}
-          disabled={selectedCount === 0}
+          disabled={selectedCount === 0 || batchBusy}
         >
           {t("resultPanel-10")}
         </Button>
@@ -155,11 +174,42 @@ function ResultPanel() {
           color="error"
           startIcon={<DeleteSweepIcon />}
           onClick={() => setConfirmOpen(true)}
-          disabled={!hasSelection()}
+          disabled={!hasSelection() || batchBusy}
         >
           {t("resultPanel-11")}
         </Button>
       </div>
+
+      {computeError
+        && (
+          <Alert
+            severity="error"
+            onClose={clearComputeError}
+            sx={{ mx: 2, mt: 1 }}
+          >
+            {t("computeError-1", { reason: computeError })}
+          </Alert>
+        )}
+
+      {batch?.phase === "done"
+        && (
+          <Alert
+            severity={batchSeverity}
+            onClose={clearBatch}
+            sx={{ mx: 2, mt: 1 }}
+          >
+            {batch.type === "delete"
+              ? t("batch-delete-summary", {
+                succeeded: batch.succeeded,
+                failed: batch.failed,
+                skipped: batch.skipped,
+                reason: deleteReason ? t("batch-failure-reason", { reason: deleteReason }) : ""
+              })
+              : t(`batch-download-${batch.status}`, {
+                reason: batch.reason ? t(batch.reason) : ""
+              })}
+          </Alert>
+        )}
 
       <div className="panel-result__groups">
         {groups.length === 0

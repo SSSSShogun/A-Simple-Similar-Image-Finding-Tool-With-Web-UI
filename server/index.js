@@ -1,4 +1,3 @@
-import dotenv from "dotenv"
 import express from "express"
 import fs from "node:fs"
 import http from "node:http"
@@ -9,26 +8,32 @@ import { configure, getConfig } from "./lib/config.js"
 import {
   addRoot,
   deleteImage,
-  ensureRoot,
   getImageFile,
   listCurrentRoots,
   listImages,
   openNativeSelection,
   removeRoot,
-  resetEnvRoots
+  stopLibraryWatchers,
+  subscribeLibrary
 } from "./lib/library.js"
 import { computeSimilarity } from "./lib/similarity.js"
-import { getThumbnail, prewarmThumbs } from "./lib/thumb.js"
+import { etagMatches, getThumbnail, prewarmThumbs } from "./lib/thumb.js"
 
 const DEFAULT_PORT = 3000
 const DEFAULT_HOST = "127.0.0.1"
 
-// .env 固定从 appDir 读取：打包后 cwd 不可控，不能依赖 dotenv 的默认行为
-function loadDotEnv(appDir) {
-  const envFile = path.join(appDir, ".env")
-  if (!fs.existsSync(envFile)) return false
-  dotenv.config({ path: envFile, quiet: true })
-  return true
+// 不同根目录可能包含同名文件；ZIP 条目必须使用唯一名称，避免静默覆盖。
+function uniqueArchiveName(name, usedNames) {
+  const ext = path.extname(name)
+  const stem = ext ? name.slice(0, -ext.length) : name
+  let candidate = name
+  let suffix = 2
+  while (usedNames.has(candidate.toLowerCase())) {
+    candidate = `${stem} (${suffix})${ext}`
+    suffix += 1
+  }
+  usedNames.add(candidate.toLowerCase())
+  return candidate
 }
 
 // 创建 Express 应用（不含监听），供桌面端与 Node 直跑共用
@@ -57,14 +62,19 @@ export function createApp() {
   app.get("/api/files/thumb", async (req, res) => {
     const rel = typeof req.query.path === "string" ? req.query.path : ""
     const w = Number(req.query.w) || 128
-    const buf = await getThumbnail(rel, w)
-    if (!buf) {
+    const entry = await getThumbnail(rel, w)
+    if (!entry) {
       res.status(404).json({ error: "index-1" })
       return
     }
-    res.setHeader("Content-Type", "image/jpeg")
-    res.setHeader("Cache-Control", "public, max-age=3600")
-    res.send(buf)
+    res.setHeader("ETag", entry.etag)
+    res.setHeader("Cache-Control", "private, no-cache")
+    if (etagMatches(req.headers["if-none-match"], entry.etag)) {
+      res.status(304).end()
+      return
+    }
+    res.setHeader("Content-Type", "image/webp")
+    res.send(entry.buffer)
   })
 
   // 批量预热缩略图
@@ -125,9 +135,22 @@ export function createApp() {
       res.status(400).json({ error: "index-3" })
       return
     }
-    const ok = await deleteImage(rel)
-    if (!ok) {
-      res.status(404).json({ error: "index-4" })
+    const result = await deleteImage(rel)
+    if (!result.ok) {
+      const failures = {
+        "invalid-path": [400, "delete-invalid"],
+        "not-found": [404, "delete-not-found"],
+        unsupported: [501, "delete-unsupported"],
+        "delete-failed": [500, "delete-failed"]
+      }
+      const [status, error] = failures[result.reason] || [
+        500,
+        "delete-failed"
+      ]
+      res.status(status).json({
+        error,
+        ...(result.detail ? { detail: result.detail } : {})
+      })
       return
     }
     res.json({ ok: true })
@@ -137,6 +160,36 @@ export function createApp() {
   // 当前全部根目录
   app.get("/api/roots", (_req, res) => {
     res.json(listCurrentRoots())
+  })
+
+  // 文件系统监听或目录增删后通知前端重新读取；断线由 EventSource 自动重连。
+  app.get("/api/events", (req, res) => {
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no"
+    })
+    res.write(": connected\n\n")
+    res.flushHeaders()
+
+    const unsubscribe = subscribeLibrary((event) => {
+      if (!res.writableEnded) res.write(`data:${JSON.stringify(event)}\n\n`)
+    })
+    const heartbeat = setInterval(() => {
+      if (!res.writableEnded) res.write(": keepalive\n\n")
+    }, 15000)
+    heartbeat.unref?.()
+
+    let cleaned = false
+    const cleanup = () => {
+      if (cleaned) return
+      cleaned = true
+      clearInterval(heartbeat)
+      unsubscribe()
+    }
+    req.on("close", cleanup)
+    res.on("error", cleanup)
   })
 
   // 运行时添加目录：校验 + 去重
@@ -170,22 +223,24 @@ export function createApp() {
     res.json({ ok: true, roots: result.roots })
   })
 
-  // ---- 下载：把选中的图片打包为 download.zip ----
+  // ---- 下载：把选中的图片打包为带 ASSIFT 名称的 ZIP ----
   app.get("/api/files/download", async (req, res) => {
     const raw = req.query.paths
     const list = Array.isArray(raw) ? raw : raw ? [raw] : []
     const JSZip = (await import("jszip")).default
     const zip = new JSZip()
+    const usedNames = new Set()
     for (const rel of list) {
       const abs = getImageFile(typeof rel === "string" ? rel : "")
       if (!abs) continue
-      zip.file(path.basename(rel), fs.readFileSync(abs))
+      const archiveName = uniqueArchiveName(path.basename(rel), usedNames)
+      zip.file(archiveName, fs.readFileSync(abs))
     }
     const buf = await zip.generateAsync({ type: "nodebuffer" })
     res.setHeader("Content-Type", "application/zip")
     res.setHeader(
       "Content-Disposition",
-      "attachment; filename=\"download.zip\""
+      "attachment; filename=\"ASSIFT-selected-images.zip\""
     )
     res.send(buf)
   })
@@ -257,14 +312,11 @@ export function createApp() {
 }
 
 // 启动服务：默认随机端口 + 仅监听回环地址，供 Electron 内嵌使用
-// options: appDir / distDir / pickDirectory / trashFile / workerScript / port / host
+// options: appDir / distDir / pickDirectory / deleteFile / workerScript / port / host
 export async function startServer(options = {}) {
   const { port = 0, host = DEFAULT_HOST } = options
 
   configure(options)
-  resetEnvRoots()
-  loadDotEnv(getConfig().appDir)
-  ensureRoot()
 
   const app = createApp()
   const server = http.createServer(app)
@@ -284,6 +336,7 @@ export async function startServer(options = {}) {
   const close = () =>
     new Promise((resolve) => {
       // 结束长连接（SSE/keep-alive），避免退出时卡住
+      stopLibraryWatchers()
       server.closeAllConnections?.()
       server.close(() => resolve())
     })
@@ -303,7 +356,7 @@ if (isDirectRun) {
   })
     .then(({ url }) => {
       console.log(
-        `[ASSIFT][A-Simple-Similar-Image-Finding-Tool] is running on ${url}`
+        `[ASSIFT] A Simple Similar Image Finding Tool is running on ${url}`
       )
     })
     .catch((e) => {

@@ -17,8 +17,9 @@ function SimilarGroup({ group, index }) {
 
   const THUMB_WIDTH = 200
 
-  const getThumbUrl = useCallback((path) => {
-    return `/api/files/thumb?path=${encodeURIComponent(path)}&w=${THUMB_WIDTH}`
+  const getThumbUrl = useCallback((item) => {
+    const version = `${item.mtime}-${item.size}`
+    return `/api/files/thumb?path=${encodeURIComponent(item.path)}&w=${THUMB_WIDTH}&v=${encodeURIComponent(version)}`
   }, [])
 
   return (
@@ -41,7 +42,7 @@ function SimilarGroup({ group, index }) {
               onClick={() => handlePreviewClick(itIdx)}
             >
               <div className="preview__img">
-                <img src={getThumbUrl(it.path)} alt={it.name} loading="lazy" />
+                <img src={getThumbUrl(it)} alt={it.name} loading="lazy" />
               </div>
               <div className="preview__foot">
                 <Checkbox

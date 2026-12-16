@@ -14,7 +14,7 @@ release
 *.local
 .env
 .env.local
-/temp
+temp
 
 # Editor directories and files
 .vscode/*

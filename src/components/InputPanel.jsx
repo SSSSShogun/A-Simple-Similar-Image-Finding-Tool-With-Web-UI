@@ -31,19 +31,20 @@ function useWidth(ref) {
   return width
 }
 
-const thumbUrl = (path) => `/api/files/thumb?path=${encodeURIComponent(path)}&w=${THUMB_WIDTH}`
+const thumbUrl = (image) => {
+  const version = `${image.mtime}-${image.size}`
+  return `/api/files/thumb?path=${encodeURIComponent(image.path)}&w=${THUMB_WIDTH}&v=${
+    encodeURIComponent(version)
+  }`
+}
 
 function InputPanel() {
   const { images, libraryLoading, loadFiles, openOverlay, addRoot } = useApp()
   const scrollRef = useRef(null)
   const width = useWidth(scrollRef)
   const [rootsOpen, setRootsOpen] = useState(false)
+  const languageChangeSequence = useRef(0)
   const { t, i18n } = useTranslation()
-
-  useEffect(() => {
-    loadFiles()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   const columnCount = Math.max(1, Math.floor(width / CELL))
   const rowCount = Math.ceil(images.length / columnCount)
@@ -64,8 +65,14 @@ function InputPanel() {
     await addRoot()
   }
 
-  const handleChangeLanguage = () => {
-    i18n.changeLanguage(i18n.language === "en-US" ? "zh-CN" : "en-US")
+  const handleChangeLanguage = async () => {
+    const sequence = languageChangeSequence.current + 1
+    languageChangeSequence.current = sequence
+    const next = i18n.language === "en-US" ? "zh-CN" : "en-US"
+    await i18n.changeLanguage(next)
+    if (sequence === languageChangeSequence.current) {
+      window.desktop?.setLanguage?.(next)
+    }
   }
 
   const renderThumb = (idx, keyPrefix) => {
@@ -78,7 +85,7 @@ function InputPanel() {
         title={img.name}
         onClick={() => handleOpen(idx)}
       >
-        <img src={thumbUrl(img.path)} alt={img.name} loading="lazy" />
+        <img src={thumbUrl(img)} alt={img.name} loading="lazy" />
         <span className="thumb__name">{img.name}</span>
       </div>
     )
