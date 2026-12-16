@@ -101,7 +101,7 @@ BTW: In hybird cpus, the default windows power setting MIGHT make wokers run on 
 
 - 1.0.1
 
-    Fixed a bug that would unexpectedly lock files.
+    Fixed a bug that would unexpectedly make files occupied.
 
 - 1.0.0 
 
