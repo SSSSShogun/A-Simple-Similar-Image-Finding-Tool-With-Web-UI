@@ -17,12 +17,6 @@ export const MAIN_COPY = {
       addFolder: "添加图片文件夹...",
       quit: "退出",
       edit: "编辑",
-      undo: "撤销",
-      redo: "重做",
-      cut: "剪切",
-      copy: "复制",
-      paste: "粘贴",
-      selectAll: "全选",
       view: "视图",
       reload: "重新加载",
       forceReload: "强制重新加载",
@@ -35,7 +29,7 @@ export const MAIN_COPY = {
       minimize: "最小化",
       closeWindow: "关闭窗口",
       help: "帮助",
-      about: "关于简易相似图片查找工具（ASSIFT）"
+      about: "关于 ASSIFT"
     }
   },
   "en-US": {
@@ -56,12 +50,6 @@ export const MAIN_COPY = {
       addFolder: "Add image folder...",
       quit: "Quit",
       edit: "Edit",
-      undo: "Undo",
-      redo: "Redo",
-      cut: "Cut",
-      copy: "Copy",
-      paste: "Paste",
-      selectAll: "Select All",
       view: "View",
       reload: "Reload",
       forceReload: "Force Reload",
@@ -74,7 +62,7 @@ export const MAIN_COPY = {
       minimize: "Minimize",
       closeWindow: "Close Window",
       help: "Help",
-      about: "About A Simple Similar Image Finding Tool (ASSIFT)"
+      about: "About ASSIFT"
     }
   }
 }

@@ -159,7 +159,7 @@ try {
   assert.match(splashZh, /正在准备图片查找工具/)
   assert.match(splashZh, /简易相似图片查找工具/)
   assert.match(splashEn, /<html lang="en-US">/)
-  assert.match(splashEn, /Preparing the image finder/)
+  assert.match(splashEn, /Preparing ASSIFT/)
   assert.match(splashEn, /A Simple Similar Image Finding Tool/)
   assert.match(splashZh, /Content-Security-Policy/)
   assert.match(splashEn, /Content-Security-Policy/)

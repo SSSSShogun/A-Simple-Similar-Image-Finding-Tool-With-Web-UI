@@ -522,18 +522,6 @@ function installApplicationMenu() {
       ]
     },
     {
-      label: m.edit,
-      submenu: [
-        { label: m.undo, role: "undo" },
-        { label: m.redo, role: "redo" },
-        { type: "separator" },
-        { label: m.cut, role: "cut" },
-        { label: m.copy, role: "copy" },
-        { label: m.paste, role: "paste" },
-        { label: m.selectAll, role: "selectAll" }
-      ]
-    },
-    {
       label: m.view,
       submenu: [
         { label: m.reload, role: "reload" },
