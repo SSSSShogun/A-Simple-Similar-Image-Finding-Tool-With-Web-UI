@@ -34,7 +34,7 @@ Download launcher: ASSIFT-optional-launcher.exe place at same level and run
 ### Run on browser
 
 ```
-git clone https://github.com/SSSSShogun/A-Simple-Similar-Image-Finding-Tool-With-Web-UI.git
+git clone https://github.com/SSSSShogun/ASSIFT-A-simple-similar-image-finding-tool.git
 
 npm install
 
@@ -91,7 +91,7 @@ BTW: In hybird cpus, the default windows power setting MIGHT make wokers run on 
 - Cache for calculated pHash
 - Add folder name to auto selection factors
 - Thumbnails and pHash calculation optimization
-- Move to recycle bin in stead of permanent delete
+- Move to recycle bin instead of permanent deletion
 - ......
 
 ## ChangeLog
