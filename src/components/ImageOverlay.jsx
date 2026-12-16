@@ -3,6 +3,7 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight"
 import { IconButton } from "@mui/material"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useApp } from "../context/AppContext"
+import { thumbnailUrl } from "../utils/thumbnailUrl"
 import "../styles/overlay.scss"
 
 // 查看单张图片遮罩：放大、缩略图、上/下一张。
@@ -28,19 +29,17 @@ function ImageOverlay() {
 
   const current = list[currentIndex]
 
-  const THUMB_WIDTH = 64
-
-  const getThumbUrl = useCallback((path) => {
-    return `/api/files/thumb?path=${encodeURIComponent(path)}&w=${THUMB_WIDTH}`
+  const getThumbUrl = useCallback((item) => {
+    return thumbnailUrl(item)
   }, [])
 
   const thumbUrlCache = useRef(new Map())
 
-  const getCachedThumbUrl = useCallback((path) => {
-    if (!thumbUrlCache.current.has(path)) {
-      thumbUrlCache.current.set(path, getThumbUrl(path))
+  const getCachedThumbUrl = useCallback((item) => {
+    if (!thumbUrlCache.current.has(item.path)) {
+      thumbUrlCache.current.set(item.path, getThumbUrl(item))
     }
-    return thumbUrlCache.current.get(path)
+    return thumbUrlCache.current.get(item.path)
   }, [getThumbUrl])
 
   // 预加载相邻缩略图
@@ -62,7 +61,7 @@ function ImageOverlay() {
 
     preloadIndexes.forEach(idx => {
       const img = new Image()
-      img.src = getCachedThumbUrl(list[idx].path)
+      img.src = getCachedThumbUrl(list[idx])
     })
   }, [currentIndex, list, open, getCachedThumbUrl])
 
@@ -286,7 +285,7 @@ function ImageOverlay() {
                 className={`overlay-thumbs__thumb${
                   itemIdx === currentIndex ? " overlay-thumb--active" : ""
                 }`}
-                src={getCachedThumbUrl(item.path)}
+                src={getCachedThumbUrl(item)}
                 loading="lazy"
                 decoding="async"
                 alt={item.name}

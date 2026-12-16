@@ -1,5 +1,13 @@
 import os from "node:os"
+import { pathToFileURL } from "node:url"
 import { Worker } from "node:worker_threads"
+import { getConfig } from "./config.js"
+
+// worker 脚本位置：打包后由外部注入绝对路径，开发态回退到同目录
+function workerEntry() {
+  const script = getConfig().workerScript
+  return script ? pathToFileURL(script) : new URL("./hash-worker.js", import.meta.url)
+}
 
 // 并行计算一批图片的 pHash。
 export function computeHashes(
@@ -14,7 +22,7 @@ export function computeHashes(
       Math.min(8, os.availableParallelism() ?? 4, total)
     )
     const slots = Array.from({ length: numWorkers }, () => {
-      const worker = new Worker(new URL("./hash-worker.js", import.meta.url), {
+      const worker = new Worker(workerEntry(), {
         workerData: { sampleSize, dctBlock }
       })
       return { worker, idle: true }

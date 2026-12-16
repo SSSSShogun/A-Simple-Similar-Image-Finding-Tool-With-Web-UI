@@ -1,8 +1,9 @@
 import { computeHashes } from "./hash-pool.js"
 import { getImageFile } from "./library.js"
 
-function imageUrl(relPath) {
-  return `/api/files/image?path=${encodeURIComponent(relPath)}`
+function imageUrl(meta) {
+  const version = `${meta.mtime}-${meta.size}`
+  return `/api/files/image?path=${encodeURIComponent(meta.path)}&v=${encodeURIComponent(version)}`
 }
 
 // 把一个图片相对路径元数据补齐为前端展示需要的 item 结构
@@ -11,7 +12,9 @@ function toItem(meta) {
     id: meta.path,
     path: meta.path,
     name: meta.name,
-    url: imageUrl(meta.path)
+    size: meta.size,
+    mtime: meta.mtime,
+    url: imageUrl(meta)
   }
 }
 

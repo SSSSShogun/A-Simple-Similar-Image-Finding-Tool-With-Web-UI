@@ -1,0 +1,34 @@
+appId: com.ssssshogun.assift
+productName: A Simple Similar Image Finding Tool
+
+directories:
+  output: release
+  buildResources: build
+
+electronDist: node_modules/electron/dist
+
+files:
+  - dist/**
+  - server/**
+  - electron/**
+  - package.json
+
+# 应用主体进入归档；独立线程、原生模块和动态库必须从真实文件系统加载。
+asar: true
+asarUnpack:
+  - server/**
+  - node_modules/sharp/**
+  - node_modules/@img/**
+  - "**/*.node"
+npmRebuild: false
+
+win:
+  target:
+    - target: portable
+      arch:
+        - x64
+  icon: build/icon.png
+
+portable:
+  artifactName: "ASSIFT-${version}-portable.exe"
+  unpackDirName: ASSIFT-portable

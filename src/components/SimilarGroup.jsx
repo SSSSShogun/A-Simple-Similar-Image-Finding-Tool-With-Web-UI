@@ -2,6 +2,7 @@ import Checkbox from "@mui/material/Checkbox"
 import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
 import { useApp } from "../context/AppContext"
+import { thumbnailUrl } from "../utils/thumbnailUrl"
 
 // 相似组
 function SimilarGroup({ group, index }) {
@@ -15,10 +16,8 @@ function SimilarGroup({ group, index }) {
     openOverlay(group.items, itemIdx)
   }
 
-  const THUMB_WIDTH = 200
-
-  const getThumbUrl = useCallback((path) => {
-    return `/api/files/thumb?path=${encodeURIComponent(path)}&w=${THUMB_WIDTH}`
+  const getThumbUrl = useCallback((item) => {
+    return thumbnailUrl(item)
   }, [])
 
   return (
@@ -41,7 +40,7 @@ function SimilarGroup({ group, index }) {
               onClick={() => handlePreviewClick(itIdx)}
             >
               <div className="preview__img">
-                <img src={getThumbUrl(it.path)} alt={it.name} loading="lazy" />
+                <img src={getThumbUrl(it)} alt={it.name} loading="lazy" />
               </div>
               <div className="preview__foot">
                 <Checkbox
