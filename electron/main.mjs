@@ -64,9 +64,8 @@ function formatLogArgument(value) {
 }
 
 function appendLog(level, ...args) {
-  const line = `[${new Date().toISOString()}] [${process.pid}] [${level}] ${
-    args.map(formatLogArgument).join(" ")
-  }\n`
+  const line = `[${new Date().toISOString()}] [${process.pid}] [${level}] ${args.map(formatLogArgument).join(" ")
+    }\n`
   if (!logFilePath) {
     earlyLogLines.push(line)
     if (earlyLogLines.length > EARLY_LOG_LIMIT) earlyLogLines.shift()
@@ -484,7 +483,7 @@ async function createWindow(url) {
     }
     if (targetOrigin === allowedOrigin) return
     event.preventDefault()
-    if (/^https?:/i.test(target)) shell.openExternal(target).catch(() => {})
+    if (/^https?:/i.test(target)) shell.openExternal(target).catch(() => { })
   })
 
   if (DEV_URL) {
@@ -558,9 +557,14 @@ function installApplicationMenu() {
               type: "info",
               title: aboutCopy.aboutTitle,
               message: `${aboutCopy.appName} (ASSIFT)`,
-              detail: effectiveLanguage === "zh-CN"
-                ? `版本 ${app.getVersion()}\nElectron ${process.versions.electron}\nChromium ${process.versions.chrome}`
-                : `Version ${app.getVersion()}\nElectron ${process.versions.electron}\nChromium ${process.versions.chrome}`,
+              detail: [
+                effectiveLanguage === "zh-CN"
+                  ? `版本 ${app.getVersion()}`
+                  : `Version ${app.getVersion()}`,
+                `Electron ${process.versions.electron}`,
+                `Chromium ${process.versions.chrome}`,
+                "https://github.com/SSSSShogun/ASSIFT-A-simple-similar-image-finding-tool"
+              ].join("\n"),
               buttons: [aboutCopy.ok]
             }
             if (win && !win.isDestroyed()) dialog.showMessageBox(win, options)
