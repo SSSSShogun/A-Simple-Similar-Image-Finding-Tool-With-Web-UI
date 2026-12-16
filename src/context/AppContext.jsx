@@ -181,15 +181,6 @@ export function AppProvider({ children }) {
       putImages(nextImages)
       if (changed) invalidateDerivedForLibrary()
 
-      const paths = arr.map((item) => item.path)
-      if (paths.length > 0) {
-        fetch("/api/thumbs/prewarm", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({ paths, w: 96 })
-        }).catch(() => {})
-      }
       return { ok: true }
     } catch (error) {
       if (isAbortError(error) || requestId !== libraryRequestRef.current.id) {

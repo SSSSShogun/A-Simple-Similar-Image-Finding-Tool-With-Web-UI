@@ -3,6 +3,7 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight"
 import { IconButton } from "@mui/material"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useApp } from "../context/AppContext"
+import { thumbnailUrl } from "../utils/thumbnailUrl"
 import "../styles/overlay.scss"
 
 // 查看单张图片遮罩：放大、缩略图、上/下一张。
@@ -28,11 +29,8 @@ function ImageOverlay() {
 
   const current = list[currentIndex]
 
-  const THUMB_WIDTH = 64
-
   const getThumbUrl = useCallback((item) => {
-    const version = `${item.mtime}-${item.size}`
-    return `/api/files/thumb?path=${encodeURIComponent(item.path)}&w=${THUMB_WIDTH}&v=${encodeURIComponent(version)}`
+    return thumbnailUrl(item)
   }, [])
 
   const thumbUrlCache = useRef(new Map())

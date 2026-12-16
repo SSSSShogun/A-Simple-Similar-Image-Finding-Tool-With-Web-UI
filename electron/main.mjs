@@ -602,6 +602,7 @@ async function main() {
     appDir: resolveAppDir(),
     distDir: path.join(app.getAppPath(), "dist"),
     workerScript: path.join(app.getAppPath(), "server", "lib", "hash-worker.js"),
+    thumbnailCacheDir: path.join(app.getPath("userData"), "cache", "thumbnails"),
     pickDirectory
   })
   logInfo("embedded server listening", serverHandle.url)

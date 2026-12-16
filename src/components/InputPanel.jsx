@@ -9,11 +9,11 @@ import { useApp } from "../context/AppContext"
 import RootsOverlay from "./RootsOverlay"
 import "../styles/input.scss"
 import { Trans, useTranslation } from "react-i18next"
+import { thumbnailUrl } from "../utils/thumbnailUrl"
 
 const THUMB = 96
 const GAP = 10
 const CELL = THUMB + GAP
-const THUMB_WIDTH = 96
 
 // 用 ResizeObserver 量取容器宽度
 function useWidth(ref) {
@@ -29,13 +29,6 @@ function useWidth(ref) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   return width
-}
-
-const thumbUrl = (image) => {
-  const version = `${image.mtime}-${image.size}`
-  return `/api/files/thumb?path=${encodeURIComponent(image.path)}&w=${THUMB_WIDTH}&v=${
-    encodeURIComponent(version)
-  }`
 }
 
 function InputPanel() {
@@ -85,7 +78,7 @@ function InputPanel() {
         title={img.name}
         onClick={() => handleOpen(idx)}
       >
-        <img src={thumbUrl(img)} alt={img.name} loading="lazy" />
+        <img src={thumbnailUrl(img)} alt={img.name} loading="lazy" />
         <span className="thumb__name">{img.name}</span>
       </div>
     )

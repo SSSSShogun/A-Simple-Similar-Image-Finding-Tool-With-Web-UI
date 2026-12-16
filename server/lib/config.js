@@ -1,3 +1,4 @@
+import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -7,6 +8,14 @@ export const SOURCE_ROOT = path.resolve(
   "..",
   ".."
 )
+
+function defaultThumbnailCacheDir() {
+  const appData = process.env.APPDATA
+    || (process.platform === "win32"
+      ? path.join(os.homedir(), "AppData", "Roaming")
+      : path.join(os.homedir(), ".assift"))
+  return path.join(appData, "ASSIFT", "cache", "thumbnails")
+}
 
 // 运行时配置。由 startServer()/configure() 在启动时写入，之后只读。
 // appDir: 手动传入的相对目录的基准路径；开发态为项目根，打包后为 exe 所在目录
@@ -19,7 +28,11 @@ const state = {
   distDir: path.join(SOURCE_ROOT, "dist"),
   pickDirectory: null,
   deleteFile: null,
-  workerScript: null
+  workerScript: null,
+  thumbnailCacheDir: defaultThumbnailCacheDir(),
+  thumbnailMemoryBytes: 256 * 1024 * 1024,
+  thumbnailDiskBytes: 256 * 1024 * 1024,
+  thumbnailConcurrency: 4
 }
 
 // 合并外部传入的配置；未提供的字段保持原值
@@ -38,6 +51,18 @@ export function configure(next = {}) {
   }
   if (typeof next.workerScript === "string" && next.workerScript) {
     state.workerScript = path.resolve(next.workerScript)
+  }
+  if (typeof next.thumbnailCacheDir === "string" && next.thumbnailCacheDir) {
+    state.thumbnailCacheDir = path.resolve(next.thumbnailCacheDir)
+  }
+  for (
+    const key of [
+      "thumbnailMemoryBytes",
+      "thumbnailDiskBytes",
+      "thumbnailConcurrency"
+    ]
+  ) {
+    if (Number.isFinite(next[key]) && next[key] > 0) state[key] = next[key]
   }
   return state
 }

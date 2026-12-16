@@ -62,6 +62,18 @@ function postJson(body) {
   }
 }
 
+async function waitForThumbnails(baseUrl) {
+  const deadline = Date.now() + 20000
+  while (Date.now() < deadline) {
+    const status = await json(await request(baseUrl, "/api/thumbs/status"))
+    if (status.background.phase === "done" || status.background.phase === "idle") {
+      return status
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  throw new Error("thumbnail background work did not settle")
+}
+
 async function run() {
   fs.mkdirSync(imageRootA)
   fs.mkdirSync(imageRootB)
@@ -100,6 +112,7 @@ async function run() {
   server = await startServer({
     appDir: tempRoot,
     distDir: path.join(projectRoot, "dist"),
+    thumbnailCacheDir: path.join(tempRoot, "thumbnail-cache"),
     pickDirectory: async () => pickedPath
   })
   const baseUrl = server.url
@@ -177,6 +190,21 @@ async function run() {
     assert.equal(thumbnail.subarray(0, 4).toString(), "RIFF")
     assert.equal(thumbnail.subarray(8, 12).toString(), "WEBP")
   }
+  const masterA = await request(
+    baseUrl,
+    `/api/files/thumb?path=${encodeURIComponent(byName.get("同图-甲.png").path)}&w=64`
+  )
+  const masterB = await request(
+    baseUrl,
+    `/api/files/thumb?path=${encodeURIComponent(byName.get("同图-甲.png").path)}&w=200`
+  )
+  assert.equal(masterA.status, 200)
+  assert.equal(masterB.status, 200)
+  assert.equal(masterA.headers.get("etag"), masterB.headers.get("etag"))
+  assert.deepEqual(
+    Buffer.from(await masterA.arrayBuffer()),
+    Buffer.from(await masterB.arrayBuffer())
+  )
 
   response = await request(
     baseUrl,
@@ -190,15 +218,24 @@ async function run() {
   assert.equal(response.status, 404)
   console.log("PASS F1/F2: preview, WebP thumbnails, Unicode names, >50MP, bad/traversal rejection")
 
-  const prewarm = await json(
-    await request(
-      baseUrl,
-      "/api/thumbs/prewarm",
-      postJson({ paths: files.map((file) => file.path), w: 96 })
-    )
+  response = await request(
+    baseUrl,
+    "/api/thumbs/prewarm",
+    postJson({ paths: files.map((file) => file.path) })
   )
-  assert.equal(prewarm.generated, 4)
-  assert.equal(prewarm.total, 7)
+  assert.equal(response.status, 202)
+  const prewarm = await waitForThumbnails(baseUrl)
+  assert.equal(prewarm.background.phase, "done")
+  assert.equal(prewarm.background.total, 7)
+  assert.equal(prewarm.background.completed, 7)
+  assert.equal(prewarm.background.failed, 1)
+  assert.equal(
+    prewarm.background.generated
+      + prewarm.background.memoryHits
+      + prewarm.background.diskHits,
+    6
+  )
+  assert.equal(prewarm.masterWidth, 256)
 
   const dims = await json(
     await request(
@@ -264,6 +301,7 @@ async function run() {
   assert.ok(archived.some((buffer) => buffer.equals(collision)))
   console.log("PASS F1: ZIP preserves Unicode paths and same-named files from different roots")
 
+  const beforeDeleteCache = await waitForThumbnails(baseUrl)
   const removedFile = path.join(imageRootB, "重名.png")
   response = await request(baseUrl, "/api/files", {
     method: "DELETE",
@@ -273,7 +311,12 @@ async function run() {
   assert.equal(response.status, 200)
   assert.deepEqual(await json(response), { ok: true })
   assert.equal(fs.existsSync(removedFile), false)
-  console.log("PASS G7: browser-mode DELETE permanently removes the file")
+  const afterDeleteCache = await json(await request(baseUrl, "/api/thumbs/status"))
+  assert.equal(
+    afterDeleteCache.cache.diskEntries,
+    beforeDeleteCache.cache.diskEntries - 1
+  )
+  console.log("PASS G7: DELETE removes the file and its unshared thumbnail cache")
 
   fs.unlinkSync(path.join(imageRootA, "异图.png"))
   const afterExternalDelete = await json(await request(baseUrl, "/api/files"))
@@ -414,7 +457,13 @@ async function run() {
   eventsController.abort()
 
   const occupiedPort = server.port
-  await assert.rejects(startServer({ port: occupiedPort }), (error) => error.code === "EADDRINUSE")
+  await assert.rejects(
+    startServer({
+      port: occupiedPort,
+      thumbnailCacheDir: path.join(tempRoot, "unused-cache")
+    }),
+    (error) => error.code === "EADDRINUSE"
+  )
   await server.close()
   server = null
   server = await startServer({ port: occupiedPort, distDir: missingDist })

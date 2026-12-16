@@ -207,6 +207,27 @@ function isImage(fileName) {
   return IMAGE_EXTS.has(path.extname(fileName).toLowerCase())
 }
 
+function makeImageVersion(root, abs, stat) {
+  const fileKey = JSON.stringify([
+    abs,
+    stat.dev,
+    stat.ino,
+    stat.size,
+    stat.mtimeMs,
+    stat.ctimeMs
+  ])
+  return {
+    locator: `${root.id}/${path.relative(root.abs, abs).split(path.sep).join("/")}`,
+    abs,
+    rootId: root.id,
+    size: stat.size,
+    mtimeMs: stat.mtimeMs,
+    ctimeMs: stat.ctimeMs,
+    fileKey,
+    taskKey: `${root.id}\0${fileKey}`
+  }
+}
+
 // 缩略图缓存使用这个快照生成版本键。root ID 永不复用，真实路径和文件版本共同防止旧图命中。
 export function getImageVersion(loc) {
   const abs = resolveSafe(loc)
@@ -221,48 +242,100 @@ export function getImageVersion(loc) {
     return null
   }
   if (!stat.isFile()) return null
-  return {
-    abs,
-    rootId: root.id,
-    size: stat.size,
-    mtimeMs: stat.mtimeMs,
-    ctimeMs: stat.ctimeMs
-  }
+  return makeImageVersion(root, abs, stat)
 }
 
-// 列出所有根目录顶层（非递归）的图片。
-export function listImages() {
-  const out = []
-  for (const root of runtimeRoots) {
-    let entries
-    try {
-      entries = fs.readdirSync(root.abs)
-    } catch {
-      // 目录暂时不可用时保留根，关闭失效监听并等待安全重试或手动刷新。
-      if (root.watcher) markRootUnavailable(root, "watcher-unavailable")
-      else if (!root.retryTimer) scheduleRootRetry(root)
-      continue
+// 异步版本供缩略图任务使用，避免在请求路径上同步等待文件系统。
+export async function getImageVersionAsync(loc) {
+  const abs = resolveSafe(loc)
+  if (!abs) return null
+  const slash = loc.indexOf("/")
+  const root = slash > 0 ? findRoot(loc.slice(0, slash)) : null
+  if (!root) return null
+  let stat
+  try {
+    stat = await fs.promises.stat(abs)
+  } catch {
+    return null
+  }
+  if (!stat.isFile()) return null
+  return makeImageVersion(root, abs, stat)
+}
+
+async function mapLimit(items, limit, fn) {
+  const results = new Array(items.length)
+  let cursor = 0
+  const workers = Array.from(
+    { length: Math.min(Math.max(1, limit), items.length) },
+    async () => {
+      while (cursor < items.length) {
+        const index = cursor
+        cursor += 1
+        results[index] = await fn(items[index], index)
+      }
     }
-    if (!root.watcher) openRootWatcher(root)
-    for (const name of entries) {
-      const abs = path.join(root.abs, name)
+  )
+  await Promise.all(workers)
+  return results
+}
+
+const SCAN_ROOT_CONCURRENCY = 8
+const SCAN_STAT_CONCURRENCY = 32
+
+// 列出所有根目录顶层（非递归）的图片。目录读取与文件元数据探测均限量并发，
+// 不阻塞 HTTP 事件循环；扫描期间被移除的根不会再进入结果。
+export async function listImages() {
+  const roots = [...runtimeRoots]
+  const rootEntries = await mapLimit(
+    roots,
+    SCAN_ROOT_CONCURRENCY,
+    async (root) => {
+      if (!isActiveRoot(root)) return []
+      let entries
+      try {
+        entries = await fs.promises.readdir(root.abs)
+      } catch {
+        // 目录暂时不可用时保留根，关闭失效监听并等待安全重试或手动刷新。
+        if (isActiveRoot(root)) {
+          if (root.watcher) markRootUnavailable(root, "watcher-unavailable")
+          else if (!root.retryTimer) scheduleRootRetry(root)
+        }
+        return []
+      }
+      if (!isActiveRoot(root)) return []
+      if (!root.watcher) openRootWatcher(root)
+      return entries.filter(isImage).map((name) => ({
+        root,
+        name,
+        abs: path.join(root.abs, name)
+      }))
+    }
+  )
+
+  const candidates = rootEntries.flat()
+  const found = await mapLimit(
+    candidates,
+    SCAN_STAT_CONCURRENCY,
+    async ({ root, name, abs }) => {
+      if (!isActiveRoot(root)) return null
       let stat
       try {
-        stat = fs.statSync(abs)
+        stat = await fs.promises.stat(abs)
       } catch {
-        continue
+        return null
       }
-      if (!stat.isFile() || !isImage(name)) continue
-      out.push({
+      if (!isActiveRoot(root) || !stat.isFile()) return null
+      return {
         path: `${root.id}/${name}`,
         name,
         size: stat.size,
         mtime: stat.mtimeMs
-      })
+      }
     }
-  }
-  out.sort((a, b) => a.name.localeCompare(b.name))
-  return out
+  )
+  return found
+    .filter(Boolean)
+    .sort((a, b) => a.name.localeCompare(b.name))
 }
 
 // 列出当前全部根目录
@@ -375,7 +448,7 @@ export function removeRoot(raw) {
   stopRootWatcher(root)
   clearRootRetry(root)
   publishLibraryChange(root.id, "root-removed")
-  return { ok: true, roots: getImageRoots() }
+  return { ok: true, roots: getImageRoots(), rootId: root.id, rootAbs: root.abs }
 }
 
 // 根据定位返回绝对路径

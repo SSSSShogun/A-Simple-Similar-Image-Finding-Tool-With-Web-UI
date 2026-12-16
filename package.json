@@ -18,6 +18,7 @@
     "test:smoke": "node scripts/smoke-test.mjs",
     "test:window-state": "node scripts/test-window-state.mjs",
     "test:language": "node scripts/test-language-state.mjs",
+    "test:thumb-cache": "node scripts/test-thumb-cache.mjs",
     "test:launcher": "node scripts/test-launcher.mjs",
     "preview": "vite preview",
     "dp": "dprint fmt"

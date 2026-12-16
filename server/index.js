@@ -17,7 +17,7 @@ import {
   subscribeLibrary
 } from "./lib/library.js"
 import { computeSimilarity } from "./lib/similarity.js"
-import { etagMatches, getThumbnail, prewarmThumbs } from "./lib/thumb.js"
+import { createThumbnailService, etagMatches } from "./lib/thumb.js"
 
 const DEFAULT_PORT = 3000
 const DEFAULT_HOST = "127.0.0.1"
@@ -37,14 +37,22 @@ function uniqueArchiveName(name, usedNames) {
 }
 
 // 创建 Express 应用（不含监听），供桌面端与 Node 直跑共用
-export function createApp() {
+export function createApp({ thumbnailService } = {}) {
+  if (!thumbnailService) throw new Error("thumbnailService is required")
   const app = express()
   app.use(express.json({ limit: "20mb" }))
 
   // ---- 图库 API ----
   // 列出图片
-  app.get("/api/files", (_req, res) => {
-    res.json(listImages())
+  app.get("/api/files", async (_req, res) => {
+    try {
+      const files = await listImages()
+      res.json(files)
+      thumbnailService.schedulePrewarm(files.map((file) => file.path))
+    } catch (error) {
+      console.warn("[server] failed to list images:", error?.message || error)
+      res.status(500).json({ error: "index-1" })
+    }
   })
 
   // 返回单张图片
@@ -61,8 +69,7 @@ export function createApp() {
   // 返回缩略图
   app.get("/api/files/thumb", async (req, res) => {
     const rel = typeof req.query.path === "string" ? req.query.path : ""
-    const w = Number(req.query.w) || 128
-    const entry = await getThumbnail(rel, w)
+    const entry = await thumbnailService.getThumbnail(rel)
     if (!entry) {
       res.status(404).json({ error: "index-1" })
       return
@@ -77,15 +84,19 @@ export function createApp() {
     res.send(entry.buffer)
   })
 
-  // 批量预热缩略图
+  // 服务端在返回图片清单后已经自动调度预热；这里保留显式调度入口。
   app.post("/api/thumbs/prewarm", async (req, res) => {
-    const { paths, w } = req.body || {}
+    const { paths } = req.body || {}
     if (!Array.isArray(paths)) {
       res.status(400).json({ error: "index-2" })
       return
     }
-    const result = await prewarmThumbs(paths, Number(w) || 96)
-    res.json(result)
+    const status = thumbnailService.schedulePrewarm(paths, { reconcile: false })
+    res.status(202).json(status)
+  })
+
+  app.get("/api/thumbs/status", (_req, res) => {
+    res.json(thumbnailService.getStatus())
   })
 
   // 批量读取图片分辨率
@@ -135,6 +146,12 @@ export function createApp() {
       res.status(400).json({ error: "index-3" })
       return
     }
+    let preparedThumbnail = null
+    try {
+      preparedThumbnail = await thumbnailService.prepareRemoval(rel)
+    } catch {
+      // 缩略图清理失败不能妨碍用户明确确认的图片删除。
+    }
     const result = await deleteImage(rel)
     if (!result.ok) {
       const failures = {
@@ -152,6 +169,11 @@ export function createApp() {
         ...(result.detail ? { detail: result.detail } : {})
       })
       return
+    }
+    try {
+      await thumbnailService.commitRemoval(rel, preparedThumbnail)
+    } catch (error) {
+      console.warn("[server] thumbnail cleanup failed:", error?.message || error)
     }
     res.json({ ok: true })
   })
@@ -214,11 +236,19 @@ export function createApp() {
   })
 
   // 移除运行时添加的目录
-  app.post("/api/dirs/remove", (req, res) => {
+  app.post("/api/dirs/remove", async (req, res) => {
     const { path: p } = req.body || {}
     const result = removeRoot(p)
     if (!result.ok) {
       return res.status(400).json({ error: result.reason })
+    }
+    try {
+      await thumbnailService.invalidateRoot({
+        id: result.rootId,
+        abs: result.rootAbs
+      })
+    } catch (error) {
+      console.warn("[server] thumbnail root cleanup failed:", error?.message || error)
     }
     res.json({ ok: true, roots: result.roots })
   })
@@ -252,7 +282,7 @@ export function createApp() {
       res.status(400).json({ error: "index-5" })
       return
     }
-    const library = listImages()
+    const library = await listImages()
     const byPath = new Map(library.map((m) => [m.path, m]))
     const metas = paths
       .map((p) => (typeof p === "string" ? byPath.get(p) : undefined))
@@ -318,17 +348,28 @@ export async function startServer(options = {}) {
 
   configure(options)
 
-  const app = createApp()
+  const thumbnailService = await createThumbnailService({
+    cacheDir: options.thumbnailCacheDir,
+    memoryMaxBytes: options.thumbnailMemoryBytes,
+    diskMaxBytes: options.thumbnailDiskBytes,
+    concurrency: options.thumbnailConcurrency
+  })
+  const app = createApp({ thumbnailService })
   const server = http.createServer(app)
 
-  await new Promise((resolve, reject) => {
-    const onError = (err) => reject(err)
-    server.once("error", onError)
-    server.listen(port, host, () => {
-      server.off("error", onError)
-      resolve()
+  try {
+    await new Promise((resolve, reject) => {
+      const onError = (err) => reject(err)
+      server.once("error", onError)
+      server.listen(port, host, () => {
+        server.off("error", onError)
+        resolve()
+      })
     })
-  })
+  } catch (error) {
+    await thumbnailService.close().catch(() => {})
+    throw error
+  }
 
   const actualPort = server.address().port
   const url = `http://${host}:${actualPort}`
@@ -338,7 +379,9 @@ export async function startServer(options = {}) {
       // 结束长连接（SSE/keep-alive），避免退出时卡住
       stopLibraryWatchers()
       server.closeAllConnections?.()
-      server.close(() => resolve())
+      server.close(() => {
+        thumbnailService.close().then(resolve, resolve)
+      })
     })
 
   return { app, server, port: actualPort, url, close }
