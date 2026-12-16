@@ -3,7 +3,7 @@ import fs from "node:fs"
 import http from "node:http"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
-import sharp from "sharp"
+import sharp from "./lib/sharp-no-cache.js"
 import { configure, getConfig } from "./lib/config.js"
 import {
   addRoot,

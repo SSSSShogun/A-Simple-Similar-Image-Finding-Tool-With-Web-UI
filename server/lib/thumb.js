@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
-import sharp from "sharp"
+import sharp from "./sharp-no-cache.js"
 import { getConfig } from "./config.js"
 import { getImageVersionAsync } from "./library.js"
 import { createThumbnailStore } from "./thumb-store.js"

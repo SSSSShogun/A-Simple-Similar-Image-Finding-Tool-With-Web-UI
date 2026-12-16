@@ -1,4 +1,4 @@
-import sharp from "sharp"
+import sharp from "./sharp-no-cache.js"
 
 // 灰度化（ITU-R BT.601 luma）
 export function rgbToGray(r, g, b) {
