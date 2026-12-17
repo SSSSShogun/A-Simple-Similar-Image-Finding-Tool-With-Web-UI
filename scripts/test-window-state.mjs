@@ -5,9 +5,9 @@ import { fileURLToPath } from "node:url"
 import {
   DEFAULT_WINDOW_HEIGHT,
   DEFAULT_WINDOW_WIDTH,
+  loadWindowState,
   MIN_WINDOW_HEIGHT,
   MIN_WINDOW_WIDTH,
-  loadWindowState,
   normalizeWindowState,
   saveWindowState
 } from "../electron/window-state.mjs"

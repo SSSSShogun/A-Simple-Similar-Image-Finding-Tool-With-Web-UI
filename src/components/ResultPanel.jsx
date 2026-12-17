@@ -67,12 +67,12 @@ function ResultPanel() {
   const batchSeverity = !batch
     ? "info"
     : batch.status === "success"
-      ? "success"
-      : batch.status === "cancelled"
-        ? "info"
-        : batch.status === "error"
-          ? "error"
-          : "warning"
+    ? "success"
+    : batch.status === "cancelled"
+    ? "info"
+    : batch.status === "error"
+    ? "error"
+    : "warning"
   const deleteReason = batch?.error
     ? `${t(batch.error)}${batch.detail ? ` (${batch.detail})` : ""}`
     : ""

@@ -103,13 +103,15 @@ npm run release-launcher (可选，生成启动器)
 
 - 1.0.1
 
-    修复一个可能导致文件持续被占用的bug。
+  修复一个可能导致文件持续被占用的bug。
 
 - 1.0.0
 
-    新增便携版应用(Electron)
-    
+  新增便携版应用(Electron)
+
 - Initial release
+
+  基础网页版应用
 
 ## 许可
 

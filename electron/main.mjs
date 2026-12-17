@@ -64,8 +64,9 @@ function formatLogArgument(value) {
 }
 
 function appendLog(level, ...args) {
-  const line = `[${new Date().toISOString()}] [${process.pid}] [${level}] ${args.map(formatLogArgument).join(" ")
-    }\n`
+  const line = `[${new Date().toISOString()}] [${process.pid}] [${level}] ${
+    args.map(formatLogArgument).join(" ")
+  }\n`
   if (!logFilePath) {
     earlyLogLines.push(line)
     if (earlyLogLines.length > EARLY_LOG_LIMIT) earlyLogLines.shift()
@@ -483,7 +484,7 @@ async function createWindow(url) {
     }
     if (targetOrigin === allowedOrigin) return
     event.preventDefault()
-    if (/^https?:/i.test(target)) shell.openExternal(target).catch(() => { })
+    if (/^https?:/i.test(target)) shell.openExternal(target).catch(() => {})
   })
 
   if (DEV_URL) {

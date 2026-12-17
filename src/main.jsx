@@ -4,7 +4,8 @@ import App from "./App"
 
 function reportRendererError(kind, value, source = "") {
   const error = value instanceof Error ? value : null
-  const message = error?.message || (typeof value === "string" ? value : String(value ?? "Unknown error"))
+  const message = error?.message
+    || (typeof value === "string" ? value : String(value ?? "Unknown error"))
   console.error(`[renderer:${kind}]`, value)
   window.desktop?.reportError?.({
     kind,

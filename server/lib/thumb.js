@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
-import sharp from "./sharp-no-cache.js"
 import { getConfig } from "./config.js"
 import { getImageVersionAsync } from "./library.js"
+import sharp from "./sharp-no-cache.js"
 import { createThumbnailStore } from "./thumb-store.js"
 
 export const THUMBNAIL_ALGORITHM_VERSION = 1
