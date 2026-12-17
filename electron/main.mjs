@@ -558,9 +558,14 @@ function installApplicationMenu() {
               type: "info",
               title: aboutCopy.aboutTitle,
               message: `${aboutCopy.appName} (ASSIFT)`,
-              detail: effectiveLanguage === "zh-CN"
-                ? `版本 ${app.getVersion()}\nElectron ${process.versions.electron}\nChromium ${process.versions.chrome}`
-                : `Version ${app.getVersion()}\nElectron ${process.versions.electron}\nChromium ${process.versions.chrome}`,
+              detail: [
+                effectiveLanguage === "zh-CN"
+                  ? `版本 ${app.getVersion()}`
+                  : `Version ${app.getVersion()}`,
+                `Electron ${process.versions.electron}`,
+                `Chromium ${process.versions.chrome}`,
+                "https://github.com/SSSSShogun/ASSIFT-A-simple-similar-image-finding-tool"
+              ].join("\n"),
               buttons: [aboutCopy.ok]
             }
             if (win && !win.isDestroyed()) dialog.showMessageBox(win, options)

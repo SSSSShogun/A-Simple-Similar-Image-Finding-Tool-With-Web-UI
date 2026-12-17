@@ -22,7 +22,8 @@ function validAreas(displayAreas) {
     && isNumber(area.width)
     && area.width > 0
     && isNumber(area.height)
-    && area.height > 0)
+    && area.height > 0
+  )
 }
 
 function nearestArea(x, y, width, height, areas) {

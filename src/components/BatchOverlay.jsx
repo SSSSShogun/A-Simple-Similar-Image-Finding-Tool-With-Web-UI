@@ -22,8 +22,8 @@ function BatchOverlay() {
   const pct = saving && batch.totalBytes > 0
     ? Math.min(100, Math.round((batch.bytes / batch.totalBytes) * 100))
     : batch.total > 0
-      ? Math.min(100, Math.round((batch.completed / batch.total) * 100))
-      : 0
+    ? Math.min(100, Math.round((batch.completed / batch.total) * 100))
+    : 0
 
   return (
     <div className="computing-overlay">

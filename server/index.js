@@ -3,7 +3,6 @@ import fs from "node:fs"
 import http from "node:http"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
-import sharp from "sharp"
 import { configure, getConfig } from "./lib/config.js"
 import {
   addRoot,
@@ -16,6 +15,7 @@ import {
   stopLibraryWatchers,
   subscribeLibrary
 } from "./lib/library.js"
+import sharp from "./lib/sharp-no-cache.js"
 import { computeSimilarity } from "./lib/similarity.js"
 import { createThumbnailService, etagMatches } from "./lib/thumb.js"
 
