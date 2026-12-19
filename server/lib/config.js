@@ -30,9 +30,9 @@ const state = {
   deleteFile: null,
   workerScript: null,
   thumbnailCacheDir: defaultThumbnailCacheDir(),
-  thumbnailMemoryBytes: 256 * 1024 * 1024,
-  thumbnailDiskBytes: 256 * 1024 * 1024,
-  thumbnailConcurrency: 4
+  thumbnailMemoryBytes: 96 * 1024 * 1024,
+  thumbnailDiskBytes: 128 * 1024 * 1024,
+  thumbnailConcurrency: 8
 }
 
 // 合并外部传入的配置；未提供的字段保持原值
