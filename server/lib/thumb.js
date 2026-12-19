@@ -15,7 +15,9 @@ const RECIPE = {
   height: THUMBNAIL_MASTER_WIDTH,
   fit: "cover",
   format: "webp",
-  quality: 80
+  quality: 25,
+  downSampling: "cubic",
+  effort: 2
 }
 const RECIPE_ID = JSON.stringify(RECIPE)
 const FINGERPRINT_MEMO_LIMIT = 50000
@@ -48,15 +50,15 @@ export async function createThumbnailService(options = {}) {
   const config = getConfig()
   const concurrency = Math.max(
     1,
-    Math.floor(options.concurrency || config.thumbnailConcurrency || 4)
+    Math.floor(options.concurrency || config.thumbnailConcurrency || 8)
   )
   const store = await createThumbnailStore({
     directory: path.join(
       options.cacheDir || config.thumbnailCacheDir,
       `v${THUMBNAIL_ALGORITHM_VERSION}`
     ),
-    memoryMaxBytes: options.memoryMaxBytes || config.thumbnailMemoryBytes || 256 * 1024 * 1024,
-    diskMaxBytes: options.diskMaxBytes || config.thumbnailDiskBytes || 256 * 1024 * 1024
+    memoryMaxBytes: options.memoryMaxBytes || config.thumbnailMemoryBytes || 96 * 1024 * 1024,
+    diskMaxBytes: options.diskMaxBytes || config.thumbnailDiskBytes || 128 * 1024 * 1024
   })
 
   const tasks = new Map()
@@ -261,8 +263,8 @@ export async function createThumbnailService(options = {}) {
           }
         }
         const buffer = await sharp(version.abs, { limitInputPixels: false })
-          .resize(THUMBNAIL_MASTER_WIDTH, THUMBNAIL_MASTER_WIDTH, { fit: "cover" })
-          .webp({ quality: RECIPE.quality })
+          .resize(THUMBNAIL_MASTER_WIDTH, THUMBNAIL_MASTER_WIDTH, { fit: RECIPE.fit, kernel: RECIPE.downSampling })
+          .webp({ quality: RECIPE.quality, effort: RECIPE.effort })
           .toBuffer()
         if (task.cancelled) return { status: "cancelled" }
         const current = await getImageVersionAsync(version.locator)

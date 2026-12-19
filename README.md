@@ -80,8 +80,8 @@ npm run release
 
 Tested on a win10 21h2 virtual machine having 4 cores and 6GB ram. Host machine has 14700k@4.8Ghz HT-off. App uses up to 8 workers.
 
-- Approx 85MB mem used when no images are loaded
-- Loading 2750 images (6.2GB total). It took around 45s to create all thumbnails; Mem usage went to around 180MB
+- Approx 88MB mem used when no images are loaded
+- Loading 2750 images (6.2GB total). It took around 33s to create all thumbnails; Mem usage went to around 163MB
 - Calculating similarity with 128 sampling sise (max) takes around 68s, long-term memory usage is approximately 320 MB, with brief spikes reaching 500 MB and 900 MB.
 
 BTW: In hybrid cpus, the default windows power setting MIGHT make wokers run on E-cores, changing power setting or bringing the terminal/app to front would address it.
@@ -94,11 +94,14 @@ BTW: In hybrid cpus, the default windows power setting MIGHT make wokers run on 
 - Move to recycle bin instead of permanent deletion
 - Better action notification
 - Add option to delete cache on menu
-- Optimise thumbnail cache efficiency
 - ......
 
 ## ChangeLog
 
+- 1.0.2
+
+  Optimised thumbnail generation and caching efficiency
+  
 - 1.0.1
 
   Fixed a bug that would unexpectedly make files occupied.
